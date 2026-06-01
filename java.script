@@ -1,0 +1,284 @@
+let jogadorX;
+let jogadorY = 340;
+let larguraJogador = 70;
+let alturaJogador = 25;
+
+let itens = [];
+let particulas = [];
+let textosFlutuantes = [];
+let nuvens = [];
+
+let pontuacaoSustentavel = 0;
+let poluicaoAcumulada = 0;
+let jogoFim = false;
+
+function setup() {
+  createCanvas(500, 500);
+  jogadorX = width / 2;
+  
+  // Criar nuvens dinâmicas no fundo
+  for (let i = 0; i < 4; i++) {
+    nuvens.push({
+      x: random(width),
+      y: random(20, 100),
+      velocidade: random(0.2, 0.6),
+      tamanho: random(40, 80)
+    });
+  }
+}
+
+function draw() {
+  desenharCenárioGradiente();
+  gerenciarNuvens();
+
+  if (!jogoFim) {
+    moverJogador();
+    desenharJogador();
+    gerenciarItens();
+    gerenciarParticulas();
+    gerenciarTextosFlutuantes();
+    mostrarInterfaceModerna();
+    verificarFimDeJogo();
+  } else {
+    telaFimDeJogo();
+  }
+}
+
+// --- VISUAL E CENÁRIO ---
+function desenharCenárioGradiente() {
+  // Céu gradiente suave
+  for (let y = 0; y < height; y++) {
+    let inter = map(y, 0, height - 100, 0, 1);
+    let c = lerpColor(color('#74b9ff'), color('#a29bfe'), inter);
+    stroke(c);
+    line(0, y, width, y);
+  }
+  
+  // Chão tecnológico/sustentável
+  noStroke();
+  fill('#2ecc71');
+  rect(0, 420, width, 80);
+  fill('#27ae60');
+  rect(0, 440, width, 60);
+}
+
+function gerenciarNuvens() {
+  fill(255, 255, 255, 180);
+  noStroke();
+  for (let nuvem of nuvens) {
+    nuvem.x += nuvem.velocidade;
+    if (nuvem.x > width + 50) nuvem.x = -50;
+    
+    ellipse(nuvem.x, nuvem.y, nuvem.tamanho, nuvem.tamanho * 0.6);
+    ellipse(nuvem.x + 15, nuvem.y + 5, nuvem.tamanho * 0.8, nuvem.tamanho * 0.5);
+  }
+}
+
+function desenharJogador() {
+  push();
+  // Sombra do trator/coletor
+  drawingContext.shadowBlur = 15;
+  drawingContext.shadowColor = 'rgba(0, 0, 0, 0.2)';
+  
+  // Corpo do Coletor Eco
+  fill('#1abc9c');
+  rect(jogadorX - larguraJogador / 2, jogadorY, larguraJogador, alturaJogador, 8);
+  
+  // Cabine
+  fill('#2c3e50');
+  rect(jogadorX - 15, jogadorY - 15, 30, 15, 4);
+  
+  // Luzes ecológicas (Brilho verde)
+  drawingContext.shadowBlur = 10;
+  drawingContext.shadowColor = '#2ecc71';
+  fill('#2ecc71');
+  ellipse(jogadorX - larguraJogador/2 + 5, jogadorY + 8, 6, 6);
+  ellipse(jogadorX + larguraJogador/2 - 5, jogadorY + 8, 6, 6);
+  pop();
+}
+
+function moverJogador() {
+  // Movimentação suave com as setas
+  if (keyIsDown(LEFT_ARROW) && jogadorX > larguraJogador / 2) {
+    jogadorX -= 7;
+  }
+  if (keyIsDown(RIGHT_ARROW) && jogadorX < width - larguraJogador / 2) {
+    jogadorX += 7;
+  }
+}
+
+// --- LÓGICA DOS ITENS ---
+function gerenciarItens() {
+  if (frameCount % 30 === 0) {
+    let tipo = random() > 0.4 ? 'bom' : 'ruim';
+    itens.push({
+      x: random(30, width - 30),
+      y: -20,
+      tipo: tipo,
+      velocidade: random(3, 6),
+      rotacao: random(0, TWO_PI)
+    });
+  }
+
+  for (let i = itens.length - 1; i >= 0; i--) {
+    let item = itens[i];
+    item.y += item.velocidade;
+    item.rotacao += 0.03;
+
+    push();
+    translate(item.x, item.y);
+    rotate(item.rotacao);
+    
+    // Efeito Neon de acordo com o tipo
+    drawingContext.shadowBlur = 15;
+    if (item.tipo === 'bom') {
+      drawingContext.shadowColor = '#00d2d3';
+      fill('#00cea6'); // Gota d'água / Semente brilhante
+      ellipse(0, 0, 15, 22);
+    } else {
+      drawingContext.shadowColor = '#ff6b6b';
+      fill('#ee5253'); // Poluente químico
+      rect(-10, -10, 20, 20, 4);
+    }
+    pop();
+
+    // Detecção de Colisão Inteligente
+    if (item.y > jogadorY && item.y < jogadorY + alturaJogador &&
+        item.x > jogadorX - larguraJogador / 2 && item.x < jogadorX + larguraJogador / 2) {
+      
+      criarParticulas(item.x, item.y, item.tipo);
+      
+      if (item.tipo === 'bom') {
+        pontuacaoSustentavel += 10;
+        textosFlutuantes.push({ x: item.x, y: item.y, txt: "+10 Agro", cor: '#2ecc71' });
+      } else {
+        poluicaoAcumulada += 15;
+        textosFlutuantes.push({ x: item.x, y: item.y, txt: "+15% Poluição", cor: '#e74c3c' });
+      }
+      itens.splice(i, 1);
+    } 
+    else if (item.y > height) {
+      itens.splice(i, 1);
+    }
+  }
+}
+
+// --- SISTEMA DE PARTÍCULAS E TEXTO ---
+function criarParticulas(x, y, tipo) {
+  let cor = tipo === 'bom' ? '#00e676' : '#ff1744';
+  for (let i = 0; i < 12; i++) {
+    particulas.push({
+      x: x,
+      y: y,
+      vx: random(-3, 3),
+      vy: random(-3, 3),
+      alfa: 255,
+      cor: cor
+    });
+  }
+}
+
+function gerenciarParticulas() {
+  for (let i = particulas.length - 1; i >= 0; i--) {
+    let p = particulas[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.alfa -= 10;
+    
+    noStroke();
+    let c = color(p.cor);
+    c.setAlpha(p.alfa);
+    fill(c);
+    ellipse(p.x, p.y, random(4, 8));
+    
+    if (p.alfa <= 0) particulas.splice(i, 1);
+  }
+}
+
+function gerenciarTextosFlutuantes() {
+  for (let i = textosFlutuantes.length - 1; i >= 0; i--) {
+    let tf = textosFlutuantes[i];
+    tf.y -= 1.5;
+    textSize(14);
+    textStyle(BOLD);
+    fill(tf.cor);
+    text(tf.txt, tf.x, tf.y);
+    
+    if (tf.y < 0) textosFlutuantes.splice(i, 1);
+  }
+}
+
+// --- INTERFACE (UI) ---
+function mostrarInterfaceModerna() {
+  // Barra de Produção Sustentável
+  fill('rgba(255,255,255,0.2)');
+  rect(20, 20, 180, 25, 5);
+  fill('#2ecc71');
+  let largProgresso = map(constrain(pontuacaoSustentavel, 0, 200), 0, 200, 0, 180);
+  rect(20, 20, largProgresso, 25, 5);
+  
+  // Barra de Dano Ambiental
+  fill('rgba(255,255,255,0.2)');
+  rect(width - 200, 20, 180, 25, 5);
+  fill('#e74c3c');
+  let largPoluicao = map(constrain(poluicaoAcumulada, 0, 100), 0, 100, 0, 180);
+  rect(width - 200, 20, largPoluicao, 25, 5);
+  
+  // Textos da UI
+  fill(255);
+  textSize(12);
+  textAlign(LEFT, CENTER);
+  text("PRODUÇÃO: " + pontuacaoSustentavel + "/200", 30, 32);
+  textAlign(RIGHT, CENTER);
+  text("POLUIÇÃO: " + poluicaoAcumulada + "%", width - 30, 32);
+}
+
+function verificarFimDeJogo() {
+  if (poluicaoAcumulada >= 100 || pontuacaoSustentavel >= 200) {
+    jogoFim = true;
+  }
+}
+
+function telaFimDeJogo() {
+  // Fundo escurecido suave
+  fill('rgba(0, 0, 0, 0.7)');
+  rect(0, 0, width, height);
+  
+  textAlign(CENTER, CENTER);
+  push();
+  drawingContext.shadowBlur = 20;
+  
+  if (pontuacaoSustentavel >= 200) {
+    drawingContext.shadowColor = '#2ecc71';
+    fill('#2ecc71');
+    textSize(32);
+    text("VITÓRIA SUSTENTÁVEL!", width / 2, height / 2 - 30);
+    textSize(16);
+    fill(255);
+    text("Você provou que o Agro Forte caminha\nlado a lado com o Meio Ambiente!", width / 2, height / 2 + 25);
+  } else {
+    drawingContext.shadowColor = '#e74c3c';
+    fill('#e74c3c');
+    textSize(32);
+    text("COLAPSO AMBIENTAL", width / 2, height / 2 - 30);
+    textSize(16);
+    fill(255);
+    text("A poluição sufocou a produção.\nO futuro exige equilíbrio!", width / 2, height / 2 + 25);
+  }
+  pop();
+  
+  textSize(12);
+  fill('#b2bec3');
+  text("Clique na tela para reiniciar", width / 2, height / 2 + 90);
+}
+
+function mousePressed() {
+  if (jogoFim) {
+    pontuacaoSustentavel = 0;
+    poluicaoAcumulada = 0;
+    itens = [];
+    particulas = [];
+    textosFlutuantes = [];
+    jogoFim = false;
+  }
+}
